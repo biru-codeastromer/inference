@@ -573,6 +573,29 @@ def test_register_custom_rerank():
 
 
 @pytest.mark.parametrize(
+    "model_name, class_name",
+    [
+        ("bge-reranker-v2-gemma", "FlagLLMReranker"),
+        ("bge-reranker-v2-minicpm-layerwise", "LayerWiseFlagLLMReranker"),
+    ],
+)
+def test_flag_reranker_gets_requested_device(monkeypatch, model_name, class_name):
+    from ..rerank_family import match_rerank
+    from ..sentence_transformers.core import SentenceTransformerRerankModel
+
+    reranker = Mock()
+    monkeypatch.setitem(
+        sys.modules, "FlagEmbedding", SimpleNamespace(**{class_name: reranker})
+    )
+    model = SentenceTransformerRerankModel(
+        "mock", "/unused", match_rerank(model_name), "none", device="cpu"
+    )
+    model.load()
+
+    assert reranker.call_args.kwargs["devices"] == "cpu"
+
+
+@pytest.mark.parametrize(
     "tokenizer_name,expected",
     [
         ("LlamaTokenizer", "LLM-based layerwise"),
